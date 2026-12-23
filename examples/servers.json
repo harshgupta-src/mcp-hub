@@ -1,0 +1,35 @@
+{
+  "settings": {
+    "port": 8765,
+    "idleTimeout": 600,
+    "maxWarm": 6,
+    "minAvailableMemoryMB": 1024
+  },
+  "servers": {
+    "github": {
+      "description": "GitHub issues, PRs, repos and code search",
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": { "Authorization": "Bearer ${GITHUB_TOKEN}" }
+    },
+    "playwright": {
+      "description": "Browser automation: open pages, click, fill forms, screenshot",
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest", "--headless"],
+      "idleTimeout": 300
+    },
+    "fetch": {
+      "description": "Fetch a URL and return it as markdown",
+      "command": "uvx",
+      "args": ["mcp-server-fetch"],
+      "expose": true
+    },
+    "postgres": {
+      "description": "Read-only SQL against the analytics database",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-postgres", "${file:~/.secrets/analytics-dsn}"],
+      "isolation": "per-session",
+      "enabled": false
+    }
+  }
+}
