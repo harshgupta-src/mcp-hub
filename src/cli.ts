@@ -2,7 +2,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, platform } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -196,6 +196,13 @@ function kv(list: string[] | undefined): Record<string, string> | undefined {
   );
 }
 
+/** PATH for the service: node's own bin dir plus the caller's PATH minus cache dirs and duplicates. */
+export function servicePath(path = process.env.PATH ?? ""): string {
+  const parts = [dirname(process.execPath), ...path.split(":")];
+  const keep = parts.filter((p) => p && !/\/(Library\/Caches|\.cache)\//.test(p));
+  return [...new Set(keep)].join(":");
+}
+
 function service() {
   const exec = [process.execPath, CLI_PATH, "serve"];
   if (platform() === "darwin") {
@@ -210,7 +217,7 @@ function service() {
 <plist version="1.0"><dict>
   <key>Label</key><string>dev.mcp-hub</string>
   <key>ProgramArguments</key><array>${exec.map((a) => `<string>${a}</string>`).join("")}</array>
-  <key>EnvironmentVariables</key><dict><key>PATH</key><string>${process.env.PATH}</string></dict>
+  <key>EnvironmentVariables</key><dict><key>PATH</key><string>${servicePath()}</string></dict>
   <key>RunAtLoad</key><true/><key>KeepAlive</key><true/>
   <key>StandardOutPath</key><string>${log}</string><key>StandardErrorPath</key><string>${log}</string>
 </dict></plist>
@@ -233,7 +240,7 @@ After=network-online.target
 
 [Service]
 ExecStart=${exec.map(q).join(" ")}
-Environment=PATH=${process.env.PATH}
+Environment=PATH=${servicePath()}
 ${process.env.MCP_HUB_CONFIG ? `Environment=MCP_HUB_CONFIG=${resolve(expandHome(process.env.MCP_HUB_CONFIG))}\n` : ""}Restart=on-failure
 RestartSec=2
 KillMode=mixed

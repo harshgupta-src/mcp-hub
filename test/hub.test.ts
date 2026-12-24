@@ -183,3 +183,17 @@ describe("harness config compatibility", () => {
     expect(cfg.servers.b.type).toBe("http");
   });
 });
+
+describe("memory", () => {
+  it("counts reclaimable pages from macOS vm_stat", async () => {
+    const { parseVmStat } = await import("../src/hub.js");
+    const out = `Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                                3000.
+Pages active:                            500000.
+Pages inactive:                          200000.
+Pages speculative:                         5000.
+Pages purgeable:                          10000.`;
+    expect(Math.round(parseVmStat(out)!)).toBe(Math.round((218000 * 16384) / 1048576));
+    expect(parseVmStat("garbage")).toBeUndefined();
+  });
+});

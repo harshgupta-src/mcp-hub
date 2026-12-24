@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
 import { existsSync, mkdirSync, readFileSync, watch, type FSWatcher } from "node:fs";
-import { freemem } from "node:os";
+import { execFileSync } from "node:child_process";
+import { freemem, platform } from "node:os";
 import { basename, dirname } from "node:path";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { Catalog, searchTools } from "./catalog.js";
@@ -18,12 +19,30 @@ import {
 } from "./config.js";
 import { errMsg, log } from "./log.js";
 
+/** Parses `vm_stat` output: free + inactive + speculative + purgeable pages, in MB (what macOS can hand out). */
+export function parseVmStat(out: string): number | undefined {
+  const pageSize = Number(/page size of (\d+) bytes/.exec(out)?.[1]);
+  if (!pageSize) return undefined;
+  const pages = (label: string) => Number(new RegExp(`Pages ${label}:\\s+(\\d+)`).exec(out)?.[1] ?? 0);
+  return ((pages("free") + pages("inactive") + pages("speculative") + pages("purgeable")) * pageSize) / 1024 / 1024;
+}
+
 export function availableMemoryMB(): number {
-  try {
-    const m = /MemAvailable:\s+(\d+) kB/.exec(readFileSync("/proc/meminfo", "utf8"));
-    if (m) return Number(m[1]) / 1024;
-  } catch {
-    // not Linux
+  if (platform() === "linux") {
+    try {
+      const m = /MemAvailable:\s+(\d+) kB/.exec(readFileSync("/proc/meminfo", "utf8"));
+      if (m) return Number(m[1]) / 1024;
+    } catch {
+      // fall through
+    }
+  }
+  if (platform() === "darwin") {
+    try {
+      const mb = parseVmStat(execFileSync("/usr/bin/vm_stat", { encoding: "utf8", timeout: 2000 }));
+      if (mb !== undefined) return mb;
+    } catch {
+      // fall through
+    }
   }
   return freemem() / 1024 / 1024;
 }
